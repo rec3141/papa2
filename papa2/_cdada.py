@@ -196,6 +196,26 @@ def set_num_threads(n):
 
 
 # =========================================================================
+# R-compatible RNG stream
+# =========================================================================
+
+_lib.r_rng_runif_fill.restype = None
+_lib.r_rng_runif_fill.argtypes = [
+    ct.c_uint32, ct.POINTER(ct.c_double), ct.c_longlong]
+
+
+def r_runif(seed, n):
+    """First *n* values of R's ``unif_rand()`` stream after ``set.seed(seed)``
+    (Mersenne-Twister, R's default kind), as a float64 array."""
+    out = np.zeros(int(n), dtype=np.float64)
+    _lib.r_rng_runif_fill(
+        ct.c_uint32(int(seed) & 0xFFFFFFFF),
+        out.ctypes.data_as(ct.POINTER(ct.c_double)),
+        ct.c_longlong(int(n)))
+    return out
+
+
+# =========================================================================
 # Reference kmer matching (filtering helpers)
 # =========================================================================
 

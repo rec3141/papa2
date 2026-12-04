@@ -7,7 +7,14 @@ from ._cdada import nwalign, eval_pair, pair_consensus, rc, set_num_threads
 from .paired import merge_pairs
 from .chimera import remove_bimera_denovo
 from .filter import filter_and_trim, fastq_filter, fastq_paired_filter
-from .taxonomy import assign_taxonomy
+from .taxonomy import (
+    assign_taxonomy,
+    make_species_fasta_rdp,
+    make_species_fasta_silva,
+    make_taxonomy_fasta_gg2,
+    make_taxonomy_fasta_rdp,
+    make_taxonomy_fasta_silva_nr,
+)
 from .utils import (
     assign_species,
     add_species,

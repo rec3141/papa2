@@ -240,5 +240,37 @@ shift_result <- tryCatch({
 })
 
 # =============================================================================
+# 16. Reference database builders (internal, not exported by dada2)
+# =============================================================================
+cat("\n===== 16. Reference database builders =====\n")
+ref_dir <- file.path(data_dir, "refdb")
+refdb_out <- file.path(out_dir, "refdb")
+dir.create(refdb_out, showWarnings = FALSE)
+silva_fa <- file.path(ref_dir, "silva138.fasta.gz")
+silva_tax <- file.path(ref_dir, "silva138_tax.txt.gz")
+for (sp in c(FALSE, TRUE)) {
+  dada2:::makeTaxonomyFasta_SilvaNR(silva_fa, silva_tax,
+    file.path(refdb_out, sprintf("silva_nr_species%s.fa", sp)),
+    include.species = sp, compress = FALSE)
+  dada2:::makeTaxonomyFasta_RDP(file.path(ref_dir, "rdp_train.fa"),
+    file.path(ref_dir, "rdp_db.txt"),
+    file.path(refdb_out, sprintf("rdp_species%s.fa", sp)),
+    include.species = sp, compress = FALSE)
+  for (ob in c(FALSE, TRUE)) {
+    dada2:::makeTaxonomyFasta_GG2(file.path(ref_dir, "gg2_seqs.fna"),
+      file.path(ref_dir, "gg2_taxonomy.tsv"),
+      file.path(refdb_out, sprintf("gg2_species%s_binomials%s.fa", sp, ob)),
+      include.species = sp, output.binomials = ob, compress = FALSE)
+  }
+}
+dada2:::makeSpeciesFasta_Silva(silva_fa,
+  file.path(refdb_out, "silva_species.fa"), compress = FALSE)
+dada2:::makeSpeciesFasta_RDP(file.path(ref_dir, "rdp_species.fa"),
+  file.path(refdb_out, "rdp_species_assignment.fa"), compress = FALSE)
+set.seed(500)
+writeLines(as.character(sample.int(58000, 500)),
+           file.path(refdb_out, "sample_int.txt"))
+
+# =============================================================================
 cat("\n===== DONE =====\n")
 cat("All outputs saved to:", out_dir, "\n")

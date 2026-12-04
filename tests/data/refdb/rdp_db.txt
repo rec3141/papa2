@@ -1,0 +1,30 @@
+0*Root*-1*0*rootrank
+1*Bacteria*0*1*domain
+2*Firmicutes*1*2*phylum
+3*Bacilli*2*3*class
+4*Bacillales*3*4*order
+5*Bacillaceae 1*4*5*family
+6*Bacillus*5*6*genus
+7*Lactobacillales*3*4*order
+8*Lactobacillaceae*7*5*family
+9*Lactobacillus*8*6*genus
+10*Bacillales_incertae_sedis*4*5*family
+11*Exiguobacterium*10*6*genus
+12*Proteobacteria*1*2*phylum
+13*Gammaproteobacteria*12*3*class
+14*Enterobacterales*13*4*order
+15*Enterobacteriaceae*14*5*family
+16*Escherichia/Shigella*15*6*genus
+17*Actinobacteria*1*2*phylum
+18*Actinobacteria*17*3*class
+19*Acidimicrobidae*18*4*subclass
+20*Acidimicrobiales*19*5*order
+21*Acidimicrobiaceae*20*6*family
+22*Acidimicrobium*21*7*genus
+23*Archaea*0*1*domain
+24*Euryarchaeota*23*2*phylum
+25*Thermoplasmata_incertae_sedis*24*3*class
+26*Clostridia*2*3*class
+27*Clostridiales*26*4*order
+28*Clostridiales Incertae Sedis XI*27*5*family
+29*Anaerococcus*28*6*genus

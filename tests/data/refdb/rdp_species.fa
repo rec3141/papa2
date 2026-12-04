@@ -1,0 +1,24 @@
+>S000494589 Bacillus subtilis (T); DSM 10; AB042061	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+acgtACGTTTGA
+>S000000001 uncultured bacterium; MP104-0916-b50	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+ACGTNNACGT
+>S000123456 Bacillus sp. XYZ-1; AB000001	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+GGGGCCCCAA
+>S000234567 Lactobacillus casei subsp. casei; ATCC 393; D16552	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Lactobacillales;order;Lactobacillaceae;family;Lactobacillus;genus
+TTTTAAAACC
+>S000345678 Escherichia coli; K-12; U00096	Lineage=Root;rootrank;Bacteria;domain;Proteobacteria;phylum;Gammaproteobacteria;class;Enterobacterales;order;Enterobacteriaceae;family;Escherichia/Shigella;genus
+ACACACAC
+>S000456789 Candidatus Pelagibacter ubique; HTCC1062; CP000084	Lineage=Root;rootrank;Bacteria;domain;Proteobacteria;phylum;Alphaproteobacteria;class;Pelagibacterales;order;Pelagibacteraceae;family;Candidatus Pelagibacter;genus
+GTGTGTGT
+>S000567890 [Clostridium] scindens (T); ATCC 35704; Y18186	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Clostridia;class;Clostridiales;order;Lachnospiraceae;family;Clostridium XlVa;genus
+CCAATTGG
+>S000678901 Staphylococcus aureus; NCTC 8325; L36472	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+ATATATAT
+>S000789012 Streptococcus; strain 1; AB000002	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Lactobacillales;order;Streptococcaceae;family;Streptococcus;genus
+CGCGCGCG
+>S000890123 unclassified Bacillales; AB000003	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+AACCGGTT
+>S000901234 Outgroup sequence; AB000004	Lineage=Root;rootrank;Bacteria;domain;Firmicutes;phylum;Bacilli;class;Bacillales;order;Bacillaceae 1;family;Bacillus;genus
+TTGGCCAA
+>S001012345 Pseudomonas syringae pv. 'tomato'; DC3000; AE016853	Lineage=Root;rootrank;Bacteria;domain;Proteobacteria;phylum;Gammaproteobacteria;class;Pseudomonadales;order;Pseudomonadaceae;family;Pseudomonas;genus
+GATTACAG

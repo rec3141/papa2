@@ -6,13 +6,16 @@ frozen here; if these tests fail, byte-parity with R is broken.
 
 import ctypes as ct
 import gzip
+import hashlib
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 import papa2
 from papa2 import _cdada
+from papa2 import taxonomy as _tx
 from papa2.utils import is_phix, match_ref, _phix_genome, _rc
 
 
@@ -181,3 +184,116 @@ def test_remove_bimera_denovo_method_defaults():
     for method in ("consensus", "pooled", "per-sample"):
         out = papa2.remove_bimera_denovo(seqtab, method=method)
         assert out["table"].shape[1] == 2
+
+
+# ---------------------------------------------------------------------------
+# Reference database builders (makeTaxonomyFasta_*, makeSpeciesFasta_Silva)
+#
+# md5s of R's uncompressed output on the fixtures in tests/data/refdb,
+# from R 4.6.2 / dada2 1.42.0 (tests/r_reference.R section 16).
+# ---------------------------------------------------------------------------
+
+_REFDB = Path(__file__).resolve().parent / "data" / "refdb"
+_SILVA138 = (str(_REFDB / "silva138.fasta.gz"), str(_REFDB / "silva138_tax.txt.gz"))
+_SILVA144 = (str(_REFDB / "silva144.fasta.gz"), str(_REFDB / "silva144_tax.txt.gz"))
+_RDP = (str(_REFDB / "rdp_train.fa"), str(_REFDB / "rdp_db.txt"))
+_GG2 = (str(_REFDB / "gg2_seqs.fna"), str(_REFDB / "gg2_taxonomy.tsv"))
+
+
+def _md5(path):
+    return hashlib.md5(Path(path).read_bytes()).hexdigest()
+
+
+def _headers(path):
+    opener = gzip.open if str(path).endswith(".gz") else open
+    with opener(path, "rt") as fh:
+        return [ln[1:].rstrip("\n") for ln in fh if ln.startswith(">")]
+
+
+def test_r_sample_int_matches_r():
+    """set.seed(500); sample.int(58000, 500) in R (the SILVA eukaryote draw)."""
+    vals = [i + 1 for i in _tx._r_sample_int(58000, 500, seed=500)]
+    assert vals[:8] == [47515, 30645, 13481, 46634, 10771, 16588, 40490, 16608]
+    text = "".join(f"{v}\n" for v in vals).encode()
+    assert hashlib.md5(text).hexdigest() == "48aeeb7f4b18238048863b4aabb6d76f"
+    # A bits > 16 population takes two draws per attempt (set.seed(1)).
+    assert [i + 1 for i in _tx._r_sample_int(1_000_000, 3, seed=1)] == \
+        [548676, 452737, 124413]
+
+
+@pytest.mark.parametrize("species,md5", [
+    (False, "7b51cece8e80d9e235bb2d5d8bc4726c"),
+    (True, "1e6d8f857e67a615f7f2ff961476ce73"),
+])
+def test_make_taxonomy_fasta_silva_nr_matches_r(tmp_path, species, md5):
+    out = tmp_path / "silva.fa"
+    _tx.make_taxonomy_fasta_silva_nr(*_SILVA138, str(out), include_species=species,
+                                     compress=False, verbose=False)
+    assert _md5(out) == md5
+
+
+def test_make_taxonomy_fasta_silva_nr_compressed(tmp_path):
+    out = tmp_path / "silva.fa.gz"
+    _tx.make_taxonomy_fasta_silva_nr(*_SILVA138, str(out), verbose=False)
+    with gzip.open(out, "rb") as fh:
+        assert hashlib.md5(fh.read()).hexdigest() == "7b51cece8e80d9e235bb2d5d8bc4726c"
+
+
+def test_silva_nr_rank_by_level(tmp_path):
+    # SILVA 138 Bacteria/Archaea lineages have exactly Domain..Genus, so
+    # assigning by taxonomy-file level gives R's positional output.
+    out = tmp_path / "level138.fa"
+    _tx.make_taxonomy_fasta_silva_nr(*_SILVA138, str(out), rank_by="level",
+                                     compress=False, verbose=False)
+    assert _md5(out) == "7b51cece8e80d9e235bb2d5d8bc4726c"
+
+    # SILVA 144 adds a kingdom rank: by position the sixth rank is a family,
+    # by level it is the genus.
+    pos, lvl = tmp_path / "pos144.fa", tmp_path / "level144.fa"
+    _tx.make_taxonomy_fasta_silva_nr(*_SILVA144, str(pos), compress=False, verbose=False)
+    _tx.make_taxonomy_fasta_silva_nr(*_SILVA144, str(lvl), rank_by="level",
+                                     compress=False, verbose=False)
+    pos_h, lvl_h = _headers(pos), _headers(lvl)
+    assert len(pos_h) == len(lvl_h)
+    assert any(h.startswith("Bacteria;Pseudomonadati;Pseudomonadota;") for h in pos_h)
+    assert not any(";Pseudomonadati;" in h for h in lvl_h)
+    assert "Bacteria;Pseudomonadota;Gammaproteobacteria;Enterobacterales;" \
+           "Enterobacteriaceae;Escherichia-Shigella;" in lvl_h
+
+
+@pytest.mark.parametrize("species,md5", [
+    (False, "95b05647666b4c25e5c44a4d085c0c73"),
+    (True, "d476dcd08d128ae3690e203a1066b491"),
+])
+def test_make_taxonomy_fasta_rdp_matches_r(tmp_path, species, md5):
+    out = tmp_path / "rdp.fa"
+    _tx.make_taxonomy_fasta_rdp(*_RDP, str(out), include_species=species,
+                                compress=False, verbose=False)
+    assert _md5(out) == md5
+
+
+@pytest.mark.parametrize("species,binomials,md5", [
+    (False, False, "3490082115e91ea5fcc1eb9fab352d2b"),
+    (False, True, "3490082115e91ea5fcc1eb9fab352d2b"),
+    (True, False, "f48d3dbf2228a3bc960a1bd3e576a505"),
+    (True, True, "97f6cc5795f46a97dbeda194d599a12a"),
+])
+def test_make_taxonomy_fasta_gg2_matches_r(tmp_path, species, binomials, md5):
+    out = tmp_path / "gg2.fa"
+    _tx.make_taxonomy_fasta_gg2(*_GG2, str(out), include_species=species,
+                                output_binomials=binomials, compress=False,
+                                verbose=False)
+    assert _md5(out) == md5
+
+
+def test_make_species_fasta_silva_matches_r(tmp_path):
+    out = tmp_path / "species.fa"
+    _tx.make_species_fasta_silva(_SILVA138[0], str(out), compress=False, verbose=False)
+    assert _md5(out) == "c2a93ef309e500a1de98bb7c740d0f3d"
+
+
+def test_make_species_fasta_rdp_matches_r(tmp_path):
+    out = tmp_path / "species.fa"
+    _tx.make_species_fasta_rdp(str(_REFDB / "rdp_species.fa"), str(out),
+                               compress=False, verbose=False)
+    assert _md5(out) == "3e404d650a9b4175a122bdf43dfe6b2c"

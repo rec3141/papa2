@@ -1,0 +1,32 @@
+>S001	Bacillus subtilis	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Bacillales; family__Bacillaceae 1; genus__Bacillus
+acgtACGTTTGA
+>S002	Bacillus sp.	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Bacillales; family__Bacillaceae 1; genus__Bacillus
+ACGTNNACGT
+>S003	Staphylococcus aureus	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Bacillales; family__Bacillaceae 1; genus__Bacillus
+GGGGCCCCAA
+>S004	Lactobacillus	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Lactobacillales; family__Lactobacillaceae; genus__Lactobacillus
+TTTTAAAACC
+>S005	Lactobacillus casei subsp. casei	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Lactobacillales; family__Lactobacillaceae; genus__Lactobacillus
+ACACACAC
+>S006	Exiguobacterium sibiricum	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Bacillales; family__Bacillales_incertae_sedis; genus__Exiguobacterium
+GTGTGTGT
+>S007	uncultured bacterium	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Bacilli; order__Bacillales; family__Bacillales_incertae_sedis
+CCAATTGG
+>S008	Escherichia coli	rootrank__Root; domain__Bacteria; phylum__Proteobacteria; class__Gammaproteobacteria; order__Enterobacterales; family__Enterobacteriaceae; genus__Escherichia/Shigella
+ATATATAT
+>S009	Shigella flexneri	rootrank__Root; domain__Bacteria; phylum__Proteobacteria; class__Gammaproteobacteria; order__Enterobacterales; family__Enterobacteriaceae; genus__Escherichia/Shigella
+CGCGCGCG
+>S010	Salmonella enterica	rootrank__Root; domain__Bacteria; phylum__Proteobacteria; class__Gammaproteobacteria; order__Enterobacterales; family__Enterobacteriaceae; genus__Escherichia/Shigella
+AACCGGTT
+>S011	Acidimicrobium ferrooxidans	rootrank__Root; domain__Bacteria; phylum__Actinobacteria; class__Actinobacteria; subclass__Acidimicrobidae; order__Acidimicrobiales; family__Acidimicrobiaceae; genus__Acidimicrobium
+TTGGCCAA
+>S012	Thermoplasma sp.	rootrank__Root; domain__Archaea; phylum__Euryarchaeota; class__Thermoplasmata_incertae_sedis
+GATTACAG
+>S013	Anaerococcus prevotii	rootrank__Root; domain__Bacteria; phylum__Firmicutes; class__Clostridia; order__Clostridiales; family__Clostridiales Incertae Sedis XI; genus__Anaerococcus
+CATCATCA
+>S014	Bacillus	rootrank__Root; domain__Bacteria; phylum__Firmicutes
+TGCATGCA
+>S015	Unknown thing	rootrank__Root; domain__Bacteria; phylum__Notaphylum; class__Bacilli
+ACGTACGT
+>S016	No lineage here
+ACGGTACC
