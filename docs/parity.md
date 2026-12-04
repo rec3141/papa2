@@ -26,8 +26,9 @@ dataset — before release.
 | `dada` | Identical ASVs, abundances, and per-unique maps — including `pool=TRUE`, `pool="pseudo"`, and `priors` |
 | `merge_pairs` | Identical merged sequences, `prefer` chosen from denoised n0 like R, rejects excluded unless `return_rejects=True` |
 | `make_sequence_table` | Identical tables including tied-abundance column order (stable sort, like R's `order()`) |
-| `remove_bimera_denovo` | Identical for consensus, pooled, and per-sample methods, with R's per-method defaults (1.5/2 consensus; 2/8 otherwise) |
-| `remove_primers` | Byte-identical output: anywhere-in-read matching, IUPAC degenerate codes, reverse-complement re-orientation |
+| `remove_bimera_denovo` | Identical for consensus, pooled, and per-sample methods, with R's per-method defaults (1.5/2 consensus; 2/8 otherwise), including removal of ASVs absent from every sample |
+| `is_bimera` / `is_bimera_denovo` / `is_bimera_denovo_table` | Identical flags for derep, dada, named-vector and sequence-table inputs, including one-off bimeras and duplicated sequences |
+| `remove_primers` | Byte-identical output: anywhere-in-read matching including matches overhanging the read ends, IUPAC degenerate codes, reverse-complement re-orientation, and `allow_indels=True` (an exact port of Biostrings' indel matcher) |
 | `assign_taxonomy` | Identical assignments; with `seed=N`, bootstrap values reproduce an R session that calls `set.seed(N)` first (exact port of R's RNG) |
 | `make_taxonomy_fasta_silva_nr` / `_rdp` / `_gg2`, `make_species_fasta_silva` / `_rdp` | Training FASTAs byte-identical to R's after decompression, including the 500 eukaryotes R draws with `set.seed(500)`. The SILVA builders were checked on the full SILVA 138.2 and 144 NR99 releases, and the RDP and GG2 builders on test fixtures |
 
@@ -35,7 +36,8 @@ dataset — before release.
 
 1. **LOESS error matrices** agree with R to ~1e-15 rather than bit-for-bit
    (numpy/LAPACK QR/SVD vs R's internal loess solvers). Every downstream
-   result is byte-identical on all datasets tested.
+   result is byte-identical on all datasets tested; `check_convergence`
+   values, which are sums over those matrices, agree to ~1e-14.
 2. **Taxonomy bootstrap tie-breaking** uses an unseeded RNG *in R itself*
    — R differs from its own reruns by a handful of bootstrap cells. papa2
    reproduces the behaviour (and therefore matches R only to within R's
@@ -47,10 +49,7 @@ dataset — before release.
    tracked in [#3](https://github.com/rec3141/papa2/issues/3), reported
    upstream as
    [benjjneb/dada2#2210](https://github.com/benjjneb/dada2/issues/2210).
-4. **`remove_primers(allow_indels=True)`** (R's `with.indels`) is not yet
-   implemented and raises `NotImplementedError` rather than silently
-   differing.
-5. **`make_taxonomy_fasta_rdp` with lineages all of one length**: R's
+4. **`make_taxonomy_fasta_rdp` with lineages all of one length**: R's
    `makeTaxonomyFasta_RDP` fails there (its `sapply` returns a matrix);
    papa2 writes the output R writes for mixed lengths.
 
@@ -60,7 +59,7 @@ With R and dada2 installed:
 
 ```bash
 Rscript tests/r_reference.R          # writes tests/r_outputs/
-python tests/compare_with_r.py      # 31 function-level comparisons
+python tests/compare_with_r.py      # 46 function-level comparisons
 pytest tests/                        # includes R-free frozen regressions
 ```
 
@@ -87,9 +86,9 @@ the dada2 training-set pages call with `dada2:::`.
 | `getSequences` | `get_sequences` | |
 | `getUniques` | `get_uniques` | |
 | `inflateErr` | `inflate_err` | |
-| `isBimera` | `papa2._cdada.is_bimera` | Not exported at the top level |
-| `isBimeraDenovo` | `papa2.chimera.is_bimera_denovo` | Not exported at the top level; takes a table row and its sequences rather than a uniques vector |
-| `isBimeraDenovoTable` | — | No function of its own; `remove_bimera_denovo(seqtab)["is_chimera"]` gives its flags |
+| `isBimera` | `is_bimera` | |
+| `isBimeraDenovo` | `is_bimera_denovo` | Returns a bool Series indexed by sequence (R's named logical) |
+| `isBimeraDenovoTable` | `is_bimera_denovo_table` | Returns a bool Series indexed by sequence |
 | `isPhiX` | `is_phix` | |
 | `isShiftDenovo` | `is_shift_denovo` | |
 | `learnErrors` | `learn_errors` | |
@@ -107,7 +106,7 @@ the dada2 training-set pages call with `dada2:::`.
 | `plotQualityProfile` | `plot_quality_profile` | Matplotlib figure, not ggplot2 |
 | `rc` | `rc` | |
 | `removeBimeraDenovo` | `remove_bimera_denovo` | |
-| `removePrimers` | `remove_primers` | `with.indels` not implemented |
+| `removePrimers` | `remove_primers` | |
 | `seqComplexity` | `seq_complexity` | |
 | `uniquesToFasta` | `uniquesto_fasta` | |
 | `dada2:::makeTaxonomyFasta_SilvaNR` | `make_taxonomy_fasta_silva_nr` | `rank_by="level"` adds SILVA 144 support |
@@ -115,7 +114,7 @@ the dada2 training-set pages call with `dada2:::`.
 | `dada2:::makeTaxonomyFasta_GG2` | `make_taxonomy_fasta_gg2` | |
 | `dada2:::makeSpeciesFasta_Silva` | `make_species_fasta_silva` | |
 | `dada2:::makeSpeciesFasta_RDP` | `make_species_fasta_rdp` | |
-| `dada2:::checkConvergence` | — | Not ported |
+| `dada2:::checkConvergence` | `check_convergence` | Takes `learn_errors(..., detailed=True)` or a self-consistent `dada` result |
 
 ---
 

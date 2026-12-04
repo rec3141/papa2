@@ -69,6 +69,12 @@ Global dictionary of algorithmic parameters used by `dada()`. Modify with
     options:
       heading_level: 3
 
+### check_convergence
+
+::: papa2.dada.check_convergence
+    options:
+      heading_level: 3
+
 ---
 
 ## papa2.io — FASTQ I/O
@@ -180,6 +186,18 @@ Chimera detection and removal functions matching R's dada2 interface.
 ### is_bimera_denovo
 
 ::: papa2.chimera.is_bimera_denovo
+    options:
+      heading_level: 3
+
+### is_bimera_denovo_table
+
+::: papa2.chimera.is_bimera_denovo_table
+    options:
+      heading_level: 3
+
+### is_bimera
+
+::: papa2.chimera.is_bimera
     options:
       heading_level: 3
 

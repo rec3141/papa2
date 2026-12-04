@@ -13,7 +13,7 @@ papa2 brings this proven algorithm to Python with no R dependency.
 ## Features
 
 - **Byte-identical results** to R's `dada2` package — filtered FASTQ output, ASVs, abundance tables, and seeded taxonomy bootstraps all reproduce R exactly (see [Parity & Performance](parity.md))
-- **Near-complete DADA2 port** — Python equivalents for R dada2's exported functions and reference-database builders (see the [function map](parity.md#function-map)), including `pool=TRUE` / `pool="pseudo"` pooling, `priors`, `matchIDs` re-pairing, `qualityType` auto-detection, and `removePrimers`
+- **Complete DADA2 port** — Python equivalents for all 38 functions R dada2 exports, plus its reference-database builders and `checkConvergence` (see the [function map](parity.md#function-map)), including `pool=TRUE` / `pool="pseudo"` pooling, `priors`, `matchIDs` re-pairing, `qualityType` auto-detection, and `removePrimers`
 - **Fast** — roughly 2× R end-to-end multithreaded, ~7× on filtering, and ~5–40× on taxonomy assignment (see the [benchmarks](parity.md#performance))
 - **Full workflow** in Python: filtering, dereplication, error learning, denoising, paired-end merging, chimera removal, sequence tables, taxonomy, and visualization
 - **LOESS error modeling** that faithfully mirrors R's `loessErrfun`

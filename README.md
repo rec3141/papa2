@@ -8,7 +8,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg)](LICENSE)
 
-`papa2` is a Python port of the [DADA2](https://github.com/benjjneb/dada2) amplicon denoising pipeline, producing **byte-identical results** ([31/31 parity tests pass](tests/compare_with_r.py)) with no R dependency. It covers R dada2's exported functions and its reference-database builders; the [function map](https://rec3141.github.io/papa2/parity/#function-map) lists the R-to-Python names and the few gaps.
+`papa2` is a Python port of the [DADA2](https://github.com/benjjneb/dada2) amplicon denoising pipeline, producing **byte-identical results** ([46/46 parity tests pass](tests/compare_with_r.py)) with no R dependency. It covers all 38 functions R dada2 1.42 exports, its reference-database builders and `checkConvergence`; the [function map](https://rec3141.github.io/papa2/parity/#function-map) lists the R-to-Python names.
 
 Full documentation: **https://rec3141.github.io/papa2**
 
@@ -17,7 +17,7 @@ Full documentation: **https://rec3141.github.io/papa2**
 ## Key Features
 
 - **Byte-identical to R dada2** — same ASVs, same error models, same quality filtering, [validated against R on every function](tests/compare_with_r.py); filtered FASTQ output is byte-identical to R's, sequence tables match R in both counts and column order, and seeded taxonomy bootstraps reproduce an R session's `set.seed(N)` stream
-- **Near-complete port** — 35 of R dada2's 38 exported functions at the top level (`filter_and_trim`, `derep_fastq`, `learn_errors`, `dada`, `merge_pairs`, `make_sequence_table`, `remove_bimera_denovo`, `assign_taxonomy`, ...), plus the SILVA, RDP and Greengenes2 training-set builders; see the [function map](https://rec3141.github.io/papa2/parity/#function-map)
+- **Complete port** — all 38 functions R dada2 1.42 exports (`filter_and_trim`, `derep_fastq`, `learn_errors`, `dada`, `merge_pairs`, `make_sequence_table`, `remove_bimera_denovo`, `assign_taxonomy`, ...; plots are drawn with Matplotlib/Plotly rather than ggplot2), plus the SILVA, RDP and Greengenes2 training-set builders and `check_convergence`; see the [function map](https://rec3141.github.io/papa2/parity/#function-map)
 - **No R dependency** — standalone Python package with a compiled C/C++ core (`libpapa2.so`)
 - **Fast** — vectorized numpy filtering with isal-accelerated gzip, OpenMP in the C core, and sample-level worker pools; cores are split automatically between samples and within-sample threads (`DADA2_WORKERS` / `DADA2_OMP_THREADS` to override)
 - **Interactive visualisation** — Sankey diagrams for read tracking, error rate plots, quality profiles
@@ -122,7 +122,7 @@ papa2/           Python package
   error.py         loess_errfun, pacbio_errfun, make_binned_qual_errfun
   taxonomy.py      assign_taxonomy, make_taxonomy_fasta_*, make_species_fasta_*
   paired.py        merge_pairs
-  chimera.py       remove_bimera_denovo
+  chimera.py       remove_bimera_denovo, is_bimera_denovo, is_bimera_denovo_table, is_bimera
   utils.py         sequence tables, plotting, QC, taxonomy, export
   _cdada.py        ctypes bindings to libpapa2.so
 src/             Standalone C/C++ core
