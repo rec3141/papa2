@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 import papa2
@@ -297,3 +298,116 @@ def test_make_species_fasta_rdp_matches_r(tmp_path):
     _tx.make_species_fasta_rdp(str(_REFDB / "rdp_species.fa"), str(out),
                                compress=False, verbose=False)
     assert _md5(out) == "3e404d650a9b4175a122bdf43dfe6b2c"
+
+
+# ---------------------------------------------------------------------------
+# isBimera / isBimeraDenovo / isBimeraDenovoTable on tests/data/chimera
+# (12 parents, 12 bimeras, 4 one-off bimeras, 6 noisy parents and an ASV
+# absent from every sample), checkConvergence, removePrimers.
+# Expected values from R 4.6.2 / dada2 1.42.0 (r_reference.R section 17).
+# ---------------------------------------------------------------------------
+
+_CHIM = Path(__file__).resolve().parent / "data" / "chimera" / "seqtab.csv"
+_PRIMERS = Path(__file__).resolve().parent / "data" / "primers"
+
+
+def _seqtab():
+    st = pd.read_csv(_CHIM, index_col=0)
+    return st, {"table": st.values.astype(np.int32), "seqs": list(st.columns)}
+
+
+def _flagged(flags):
+    return [i for i, f in enumerate(flags) if f]
+
+
+def test_is_bimera_denovo_matches_r():
+    st, table = _seqtab()
+    out = papa2.is_bimera_denovo(table)
+    assert isinstance(out, pd.Series) and list(out.index) == list(st.columns)
+    assert _flagged(out) == list(range(12, 24))
+    out = papa2.is_bimera_denovo(st, min_fold_parent_over_abundance=1.5,
+                                 min_parent_abundance=2, allow_one_off=True,
+                                 min_one_off_parent_distance=3)
+    assert _flagged(out) == list(range(12, 29))
+    # Duplicated names are summed (R's tapply) and every copy is flagged.
+    dup = st.sum(axis=0)
+    dup = pd.concat([dup, dup.iloc[[2]]])
+    out = papa2.is_bimera_denovo(dup, min_fold_parent_over_abundance=1.5,
+                                 min_parent_abundance=2)
+    assert len(out) == 36 and _flagged(out) == list(range(12, 24))
+
+
+def test_is_bimera_denovo_legacy_row_form():
+    _, table = _seqtab()
+    row = table["table"].sum(axis=0)
+    flags = papa2.is_bimera_denovo(row, table["seqs"], min_fold=2, min_abund=8)
+    assert isinstance(flags, np.ndarray)
+    assert _flagged(flags) == list(range(12, 24))
+
+
+def test_is_bimera_denovo_table_matches_r():
+    st, table = _seqtab()
+    assert _flagged(papa2.is_bimera_denovo_table(table)) == \
+        [12, 15, 16, 18, 19, 20, 21, 22, 23, 34]
+    out = papa2.is_bimera_denovo_table(st, min_sample_fraction=0.5,
+                                       ignore_n_negatives=0, allow_one_off=True,
+                                       max_shift=8)
+    assert _flagged(out) == [12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 25, 34]
+    # R removes the ASV present in no sample (column 34) as a bimera.
+    kept = papa2.remove_bimera_denovo(table, method="consensus")["seqs"]
+    assert kept == [s for i, s in enumerate(table["seqs"])
+                    if i not in (12, 15, 16, 18, 19, 20, 21, 22, 23, 34)]
+
+
+def test_is_bimera_matches_r():
+    _, table = _seqtab()
+    sqs = table["seqs"]
+    assert _flagged([papa2.is_bimera(q, sqs[:12]) for q in sqs[12:]]) == list(range(12))
+    assert _flagged([papa2.is_bimera(q, sqs[:12], allow_one_off=True,
+                                     min_one_off_parent_distance=3)
+                     for q in sqs[12:]]) == list(range(16))
+
+
+def test_check_convergence():
+    a = np.full((16, 2), 0.1)
+    b = np.full((16, 2), 0.2)
+    res = {"err_in": [b, a], "err_out": a}
+    assert papa2.check_convergence(res).tolist() == pytest.approx([3.2, 0.0])
+    # Without self-consistency err_in is one matrix; R compares each entry.
+    single = {"err_in": np.arange(32, dtype=float).reshape(16, 2), "err_out": a}
+    out = papa2.check_convergence(single)
+    assert len(out) == 32
+    assert out[1] == pytest.approx(np.abs(a - 2.0).sum())  # column-major
+
+
+@pytest.mark.parametrize("cfg,indels,mm,with_rev,count,md5", [
+    ("indels_mm2", True, 2, True, 296, "8b6accf9f6d39ecbe5f4041f97da4f30"),
+    ("indels_mm3", True, 3, True, 367, "3521c4cfd3d92153e22cf68db5f70ac6"),
+    ("indels_mm1_norev", True, 1, False, 279, "bceeeed0b94cee30d2e99f7b0b23018e"),
+    ("noindels_mm2", False, 2, True, 138, "05b826f7a74df6e5fa9516cf9059bbcd"),
+])
+def test_remove_primers_matches_r(tmp_path, cfg, indels, mm, with_rev, count, md5):
+    fn = [str(_PRIMERS / "primers_mixed.fastq.gz"),
+          str(_PRIMERS / "primers_all_rc.fastq.gz")]
+    fout = [str(tmp_path / "mixed.fastq.gz"), str(tmp_path / "allrc.fastq.gz")]
+    rev = papa2.rc("GGACTACNVGGGTWTCTAAT") if with_rev else None
+    res = papa2.remove_primers(fn, fout, "GTGYCAGCMGCCGCGGTAA", rev,
+                               max_mismatch=mm, allow_indels=indels)
+    assert res[:, 1].tolist() == [count, 0]
+    with gzip.open(fout[0], "rb") as fh:
+        assert hashlib.md5(fh.read()).hexdigest() == md5
+    # No read matches the forward primer before orienting: like R, no file.
+    assert not os.path.exists(fout[1])
+
+
+def test_match_pattern_indels_best_local_matches():
+    # Biostrings: matchPattern("ACGTACGTAC", s, max.mismatch=2,
+    #   with.indels=TRUE) on these subjects.
+    from papa2._cdada import match_pattern_indels
+    subj = [b"TTACGTACGTACTT", b"TTACGTCGTACTT", b"ACGTACGTACACGTACGTAC", b"GGGG"]
+    hits = match_pattern_indels(subj, "ACGTACGTAC", 2, True)
+    # R: 3-12; 3-11 (one deletion); 1-10 5-12 9-16 11-20; none.
+    assert hits["nhits"].tolist() == [1, 1, 4, 0]
+    assert hits["first_start"].tolist()[:3] == [3, 3, 1]
+    assert hits["first_end"].tolist()[:3] == [12, 11, 10]
+    assert (hits["last_start"][2], hits["last_end"][2]) == (11, 20)
