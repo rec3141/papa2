@@ -1,13 +1,20 @@
 """papa2 Python bindings."""
 
-from .dada import dada, learn_errors, DADA_OPTS, set_dada_opt, get_dada_opt
+from .dada import dada, learn_errors, check_convergence, DADA_OPTS, set_dada_opt, get_dada_opt
 from .io import combine_dereps, derep_fastq
 from .error import loess_errfun, noqual_errfun, inflate_err, pacbio_errfun, make_binned_qual_errfun
 from ._cdada import nwalign, eval_pair, pair_consensus, rc, set_num_threads
 from .paired import merge_pairs
-from .chimera import remove_bimera_denovo
+from .chimera import is_bimera, is_bimera_denovo, is_bimera_denovo_table, remove_bimera_denovo
 from .filter import filter_and_trim, fastq_filter, fastq_paired_filter
-from .taxonomy import assign_taxonomy
+from .taxonomy import (
+    assign_taxonomy,
+    make_species_fasta_rdp,
+    make_species_fasta_silva,
+    make_taxonomy_fasta_gg2,
+    make_taxonomy_fasta_rdp,
+    make_taxonomy_fasta_silva_nr,
+)
 from .utils import (
     assign_species,
     add_species,

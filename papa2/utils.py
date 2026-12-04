@@ -1977,37 +1977,75 @@ def _iupac_match_table(fixed: bool) -> np.ndarray:
 
 
 def _primer_hits(smat: np.ndarray, widths: np.ndarray, primer: bytes,
-                 max_mismatch: int, want: str) -> np.ndarray:
+                 max_mismatch: int, want: str):
     """Locate primer matches in each read (Biostrings vmatchPattern,
     with.indels=FALSE semantics).
 
+    As in Biostrings, a match may overhang either end of the read by up to
+    ``max_mismatch`` letters, each overhanging letter counting as a
+    mismatch.
+
     smat: (n, L) uint8 matrix of read bytes, 0-padded past each width.
-    want: "first" returns the leftmost match start, "last" the rightmost;
-    -1 when there is no match.  Starts are 0-based.
+    want: "first" for the leftmost match, "last" for the rightmost.
+    Returns ``(starts, found)``: 0-based starts (negative for a left
+    overhang; meaningful only where ``found``) and a bool mask.
     """
     n, L = smat.shape
     plen = len(primer)
     fixed = all(chr(b).upper() in "ACGT" for b in primer)
     tab = _iupac_match_table(fixed)
     prim = np.frombuffer(primer, dtype=np.uint8)
+    mm_max = int(max_mismatch)
+    # Biostrings lets a match hang over each end by max_mismatch letters,
+    # or by plen - 1 when the primer is no longer than max_mismatch.
+    ov = plen - 1 if plen <= mm_max else mm_max
 
-    out = np.full(n, -1, dtype=np.int64)
-    if L < plen:
-        return out
-    n_off = L - plen + 1
-    # mismatch counts per (read, offset)
+    starts = np.zeros(n, dtype=np.int64)
+    found = np.zeros(n, dtype=bool)
+    # Byte 0 matches nothing, so padding counts overhangs as mismatches.
+    padded = np.zeros((n, L + 2 * ov), dtype=np.uint8)
+    padded[:, ov:ov + L] = smat
+    n_off = L + 2 * ov - plen + 1
+    if n_off <= 0:
+        return starts, found
     mm = np.zeros((n, n_off), dtype=np.int16)
     for p in range(plen):
-        mm += ~tab[prim[p]][smat[:, p:p + n_off]]
-    # a match must lie fully within the read
-    off_ok = np.arange(n_off)[None, :] <= (widths[:, None] - plen)
-    hit = (mm <= max_mismatch) & off_ok
-    any_hit = hit.any(axis=1)
+        mm += ~tab[prim[p]][padded[:, p:p + n_off]]
+    offs = np.arange(n_off)[None, :] - ov            # 0-based start in the read
+    off_ok = offs + plen <= widths[:, None] + ov
+    hit = (mm <= mm_max) & off_ok
+    found = hit.any(axis=1)
     if want == "first":
-        out[any_hit] = hit.argmax(axis=1)[any_hit]
+        idx = hit.argmax(axis=1)
     else:
-        out[any_hit] = (n_off - 1) - hit[:, ::-1].argmax(axis=1)[any_hit]
-    return out
+        idx = (n_off - 1) - hit[:, ::-1].argmax(axis=1)
+    starts = idx.astype(np.int64) - ov
+    return starts, found
+
+
+def _primer_spans(seq_list, smat, widths, primer: bytes, max_mismatch: int,
+                  allow_indels: bool, want: str):
+    """The first (``want="first"``) or last match of *primer* in each read.
+
+    Returns ``(found, start, end)``: a bool array and 0-based half-open
+    match coordinates (meaningful where ``found``).  With ``allow_indels``
+    and ``max_mismatch > 0`` matches follow Biostrings' ``matchPattern``
+    with ``with.indels=TRUE`` and can be shorter or longer than the primer;
+    otherwise ``vmatchPattern`` semantics apply (R uses Biostrings' exact
+    algorithms when ``max_mismatch`` is 0, with or without indels).
+    """
+    if allow_indels and max_mismatch > 0:
+        from ._cdada import match_pattern_indels
+        fixed = all(chr(b).upper() in "ACGT" for b in primer)
+        hits = match_pattern_indels(seq_list, primer, max_mismatch, fixed)
+        found = hits["nhits"] > 0
+        if want == "first":
+            start, end = hits["first_start"] - 1, hits["first_end"]
+        else:
+            start, end = hits["last_start"] - 1, hits["last_end"]
+        return found, start.astype(np.int64), end.astype(np.int64)
+    start, found = _primer_hits(smat, widths, primer, max_mismatch, want)
+    return found, start, start + len(primer)
 
 
 def remove_primers(
@@ -2034,16 +2072,21 @@ def remove_primers(
     required to match when provided.  ``trim_fwd`` trims through the end
     of the forward match, ``trim_rev`` trims from the start of the
     reverse match; reads must retain at least two bases (R's strict
-    ``last > first``).
+    ``last > first``).  As in R, a file in which no read matches the
+    forward primer (or, when given, the reverse primer) in its original
+    orientation outputs no reads and no file.
 
     Args:
         fn: Input FASTQ path(s).
         fout: Output FASTQ path(s), same length as ``fn``.
         primer_fwd: Forward primer (may contain IUPAC codes).
         primer_rev: Reverse primer as it appears at the read's end.
-        max_mismatch: Maximum mismatching positions in a primer match.
-        allow_indels: R supports indel-tolerant matching; not yet
-            implemented here.
+        max_mismatch: Maximum mismatching positions in a primer match
+            (edit distance with ``allow_indels``).
+        allow_indels: Allow insertions and deletions in primer matches
+            (R's ``allow.indels``, Biostrings ``with.indels=TRUE``).  The
+            first forward and last reverse match are used, with their own
+            widths for trimming.
         trim_fwd / trim_rev: Trim the matched primer(s) off.
         orient: Try the reverse complement of unmatched reads.
         compress: Gzip the output.
@@ -2054,12 +2097,7 @@ def remove_primers(
         shape ``(n_files, 2)`` for multiple files.
     """
     from .filter import (_FastqChunkReader, _GzipRecordWriter, _ReadBatch,
-                         _decode_windows, _rc_bytes)
-
-    if allow_indels:
-        raise NotImplementedError(
-            "allow_indels=True (R's matchPattern with.indels) is not yet "
-            "implemented; R's default allow.indels=FALSE is.")
+                         _rc_bytes)
 
     single = isinstance(fn, str)
     fns = [fn] if single else list(fn)
@@ -2067,9 +2105,18 @@ def remove_primers(
     if len(fns) != len(fouts):
         raise ValueError("Every input file must have a corresponding "
                          "output file.")
+    if allow_indels:
+        print("Primer matching with indels allowed is currently "
+              "significantly (~4x) slower.")
 
     p_fwd = primer_fwd.encode("ascii")
     p_rev = primer_rev.encode("ascii") if primer_rev is not None else None
+
+    def _matrix(seq_list, L):
+        mat = np.zeros((len(seq_list), L), dtype=np.uint8)
+        for j, sq in enumerate(seq_list):
+            mat[j, :len(sq)] = np.frombuffer(sq, dtype=np.uint8)
+        return mat
 
     results = np.zeros((len(fns), 2), dtype=np.int64)
     for i, (f_in, f_out) in enumerate(zip(fns, fouts)):
@@ -2082,70 +2129,68 @@ def remove_primers(
                 reads.append((batch.get_header(j), sq, ql))
         n = len(reads)
         results[i, 0] = n
-        writer = _GzipRecordWriter(f_out, compress)
-        try:
-            if n == 0:
-                continue
-            widths = np.fromiter((len(r[1]) for r in reads), np.int64, n)
+        n_out = 0
+        if n > 0:
+            seqs = [r[1] for r in reads]
+            widths = np.fromiter((len(sq) for sq in seqs), np.int64, n)
             L = int(widths.max())
-            smat = np.zeros((n, L), dtype=np.uint8)
-            for j, (_, sq, _) in enumerate(reads):
-                smat[j, :len(sq)] = np.frombuffer(sq, dtype=np.uint8)
+            smat = _matrix(seqs, L)
+            spans = lambda sl, mat, prim, want: _primer_spans(  # noqa: E731
+                sl, mat, widths, prim, max_mismatch, allow_indels, want)
 
-            first_fwd = _primer_hits(smat, widths, p_fwd, max_mismatch, "first")
-            last_rev = (_primer_hits(smat, widths, p_rev, max_mismatch, "last")
-                        if p_rev is not None else None)
-
-            flipped = np.zeros(n, dtype=bool)
-            if orient:
-                # Match against the reverse complements, flip reads with a
-                # fwd hit only there.
-                rc_seqs = [_rc_bytes(r[1]) for r in reads]
-                smat_rc = np.zeros((n, L), dtype=np.uint8)
-                for j, sq in enumerate(rc_seqs):
-                    smat_rc[j, :len(sq)] = np.frombuffer(sq, dtype=np.uint8)
-                fwd_rc = _primer_hits(smat_rc, widths, p_fwd, max_mismatch,
-                                      "first")
-                flipped = (first_fwd < 0) & (fwd_rc >= 0)
-                if flipped.any():
-                    if verbose:
-                        print(f"{int(flipped.sum())} sequences out of {n} "
-                              f"are being reverse-complemented.")
-                    first_fwd[flipped] = fwd_rc[flipped]
-                    if p_rev is not None:
-                        rev_rc = _primer_hits(smat_rc, widths, p_rev,
-                                              max_mismatch, "last")
-                        last_rev[flipped] = rev_rc[flipped]
-
-            keep = first_fwd >= 0
+            has_fwd, fwd_start, fwd_end = spans(seqs, smat, p_fwd, "first")
             if p_rev is not None:
-                keep &= last_rev >= 0
+                has_rev, rev_start, rev_end = spans(seqs, smat, p_rev, "last")
+            # R skips the file when no read matches in its given orientation.
+            if has_fwd.any() and (p_rev is None or has_rev.any()):
+                flipped = np.zeros(n, dtype=bool)
+                if orient:
+                    rc_seqs = [_rc_bytes(sq) for sq in seqs]
+                    smat_rc = _matrix(rc_seqs, L)
+                    has_fwd_rc, fwd_start_rc, fwd_end_rc = spans(
+                        rc_seqs, smat_rc, p_fwd, "first")
+                    flipped = ~has_fwd & has_fwd_rc
+                    if flipped.any():
+                        if verbose:
+                            print(f"{int(flipped.sum())} sequences out of {n} "
+                                  f"are being reverse-complemented.")
+                        has_fwd[flipped] = True
+                        fwd_start[flipped] = fwd_start_rc[flipped]
+                        fwd_end[flipped] = fwd_end_rc[flipped]
+                        if p_rev is not None:
+                            has_rev_rc, rev_start_rc, rev_end_rc = spans(
+                                rc_seqs, smat_rc, p_rev, "last")
+                            has_rev[flipped] = has_rev_rc[flipped]
+                            rev_start[flipped] = rev_start_rc[flipped]
 
-            plen_f = len(p_fwd)
-            # R (1-based): first = end(fwd)+1, last = start(rev)-1,
-            # keep last > first.  In 0-based half-open coordinates:
-            starts = (first_fwd + plen_f) if trim_fwd else np.zeros(n, np.int64)
-            if p_rev is not None and trim_rev:
-                ends = last_rev.copy()
-            else:
-                ends = widths.copy()
-            keep &= (ends - starts) >= 2
+                keep = has_fwd.copy()
+                if p_rev is not None:
+                    keep &= has_rev
+                # R (1-based): first = end(fwd)+1, last = start(rev)-1,
+                # keep last > first.  In 0-based half-open coordinates:
+                starts = fwd_end if trim_fwd else np.zeros(n, np.int64)
+                if p_rev is not None and trim_rev:
+                    ends = rev_start.copy()
+                else:
+                    ends = widths.copy()
+                keep &= (ends - starts) >= 2
 
-            out_parts = []
-            n_out = 0
-            for j in np.flatnonzero(keep):
-                hdr, sq, ql = reads[j]
-                if flipped[j]:
-                    sq = _rc_bytes(sq)
-                    ql = ql[::-1]
-                a, b = int(starts[j]), int(ends[j])
-                out_parts += [hdr, b"\n", sq[a:b], b"\n+\n", ql[a:b], b"\n"]
-                n_out += 1
-            if out_parts:
-                writer.write(b"".join(out_parts))
-            results[i, 1] = n_out
-        finally:
-            writer.close()
+                out_parts = []
+                for j in np.flatnonzero(keep):
+                    hdr, sq, ql = reads[j]
+                    if flipped[j]:
+                        sq = _rc_bytes(sq)
+                        ql = ql[::-1]
+                    a, b = int(starts[j]), int(ends[j])
+                    out_parts += [hdr, b"\n", sq[a:b], b"\n+\n", ql[a:b], b"\n"]
+                    n_out += 1
+                writer = _GzipRecordWriter(f_out, compress)
+                try:
+                    if out_parts:
+                        writer.write(b"".join(out_parts))
+                finally:
+                    writer.close()
+        results[i, 1] = n_out
         if verbose:
             r_in, r_out = int(results[i, 0]), int(results[i, 1])
             pct = 100.0 * r_out / r_in if r_in else 0.0

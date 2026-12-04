@@ -240,5 +240,87 @@ shift_result <- tryCatch({
 })
 
 # =============================================================================
+# 16. Reference database builders (internal, not exported by dada2)
+# =============================================================================
+cat("\n===== 16. Reference database builders =====\n")
+ref_dir <- file.path(data_dir, "refdb")
+refdb_out <- file.path(out_dir, "refdb")
+dir.create(refdb_out, showWarnings = FALSE)
+silva_fa <- file.path(ref_dir, "silva138.fasta.gz")
+silva_tax <- file.path(ref_dir, "silva138_tax.txt.gz")
+for (sp in c(FALSE, TRUE)) {
+  dada2:::makeTaxonomyFasta_SilvaNR(silva_fa, silva_tax,
+    file.path(refdb_out, sprintf("silva_nr_species%s.fa", sp)),
+    include.species = sp, compress = FALSE)
+  dada2:::makeTaxonomyFasta_RDP(file.path(ref_dir, "rdp_train.fa"),
+    file.path(ref_dir, "rdp_db.txt"),
+    file.path(refdb_out, sprintf("rdp_species%s.fa", sp)),
+    include.species = sp, compress = FALSE)
+  for (ob in c(FALSE, TRUE)) {
+    dada2:::makeTaxonomyFasta_GG2(file.path(ref_dir, "gg2_seqs.fna"),
+      file.path(ref_dir, "gg2_taxonomy.tsv"),
+      file.path(refdb_out, sprintf("gg2_species%s_binomials%s.fa", sp, ob)),
+      include.species = sp, output.binomials = ob, compress = FALSE)
+  }
+}
+dada2:::makeSpeciesFasta_Silva(silva_fa,
+  file.path(refdb_out, "silva_species.fa"), compress = FALSE)
+dada2:::makeSpeciesFasta_RDP(file.path(ref_dir, "rdp_species.fa"),
+  file.path(refdb_out, "rdp_species_assignment.fa"), compress = FALSE)
+set.seed(500)
+writeLines(as.character(sample.int(58000, 500)),
+           file.path(refdb_out, "sample_int.txt"))
+
+# =============================================================================
+# 17. Chimera tests, checkConvergence, removePrimers with indels
+# =============================================================================
+cat("\n===== 17. isBimera*, checkConvergence, removePrimers =====\n")
+chim_out <- file.path(out_dir, "chimera")
+dir.create(chim_out, showWarnings = FALSE)
+wl <- function(x, f) writeLines(as.character(x), file.path(chim_out, f))
+st <- as.matrix(read.csv(file.path(data_dir, "chimera", "seqtab.csv"),
+                         row.names = 1, check.names = FALSE))
+sqs <- colnames(st)
+wl(isBimeraDenovo(st), "isbim_pooled.txt")
+wl(isBimeraDenovo(st, minFoldParentOverAbundance = 1.5, minParentAbundance = 2,
+                  allowOneOff = TRUE, minOneOffParentDistance = 3),
+   "isbim_pooled_oneoff.txt")
+dup <- colSums(st)
+dup <- c(dup, dup[3])
+storage.mode(dup) <- "integer"
+wl(isBimeraDenovo(dup, minFoldParentOverAbundance = 1.5, minParentAbundance = 2),
+   "isbim_dup.txt")
+wl(isBimeraDenovo(dadaFs[[1]]), "isbim_dada.txt")
+wl(isBimeraDenovo(derepFs[[1]]), "isbim_derep.txt")
+wl(isBimeraDenovoTable(st), "table_default.txt")
+wl(isBimeraDenovoTable(st, minSampleFraction = 0.5, ignoreNNegatives = 0,
+                       allowOneOff = TRUE, maxShift = 8), "table_params.txt")
+wl(colnames(removeBimeraDenovo(st, method = "consensus")), "remove_consensus.txt")
+wl(sapply(sqs[13:length(sqs)], function(q) isBimera(q, sqs[1:12])), "isbimera.txt")
+wl(sapply(sqs[13:length(sqs)], function(q) isBimera(q, sqs[1:12], allowOneOff = TRUE,
+                                                     minOneOffParentDistance = 3)),
+   "isbimera_oneoff.txt")
+wl(sprintf("%.17g", dada2:::checkConvergence(errF)), "convergence.txt")
+
+primer_dir <- file.path(data_dir, "primers")
+primer_out <- file.path(out_dir, "primers")
+dir.create(primer_out, showWarnings = FALSE)
+primer_in <- file.path(primer_dir, c("primers_mixed.fastq.gz", "primers_all_rc.fastq.gz"))
+fwd_primer <- "GTGYCAGCMGCCGCGGTAA"
+rev_primer <- rc("GGACTACNVGGGTWTCTAAT")
+primer_cfgs <- list(list("indels_mm2", TRUE, 2, rev_primer),
+                    list("indels_mm3", TRUE, 3, rev_primer),
+                    list("indels_mm1_norev", TRUE, 1, NULL),
+                    list("noindels_mm2", FALSE, 2, rev_primer))
+for (cf in primer_cfgs) {
+  rp <- removePrimers(primer_in,
+    file.path(primer_out, paste0(cf[[1]], "_", c("mixed", "allrc"), ".fastq.gz")),
+    primer.fwd = fwd_primer, primer.rev = cf[[4]], max.mismatch = cf[[3]],
+    allow.indels = cf[[2]], orient = TRUE)
+  writeLines(as.character(rp[, "reads.out"]),
+             file.path(primer_out, paste0(cf[[1]], "_counts.txt")))
+}
+
+# =============================================================================
 cat("\n===== DONE =====\n")
 cat("All outputs saved to:", out_dir, "\n")

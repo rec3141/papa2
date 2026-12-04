@@ -426,7 +426,7 @@ def dada(derep, err=None, error_estimation_function=None, self_consist=False,
 
 
 def learn_errors(fastq_files, nbases=1e8, error_estimation_function=None,
-                 verbose=True, **opts):
+                 verbose=True, detailed=False, **opts):
     """Learn error rates from FASTQ files.
 
     Args:
@@ -434,9 +434,14 @@ def learn_errors(fastq_files, nbases=1e8, error_estimation_function=None,
         nbases: target number of bases to use for learning
         error_estimation_function: callable, default loess_errfun
         verbose: bool
+        detailed: return what R's ``learnErrors`` returns, a dict with
+            ``err_out``, ``err_in`` (the input error matrix of each
+            self-consistency round) and ``trans``, instead of ``err_out``
+            alone.  :func:`check_convergence` reads it.
 
     Returns:
-        numpy array (16, ncol) of learned error rates
+        numpy array (16, ncol) of learned error rates, or a dict with
+        *detailed*.
     """
     if isinstance(fastq_files, str):
         fastq_files = [fastq_files]
@@ -500,7 +505,39 @@ def learn_errors(fastq_files, nbases=1e8, error_estimation_function=None,
     if isinstance(results, dict):
         results = [results]
 
+    if detailed:
+        from .utils import get_errors
+        return get_errors(results, detailed=True)
     return results[0]["err_out"]
+
+
+def check_convergence(dada_o):
+    """Distance of each self-consistency round's input error rates from the
+    final ones.
+
+    Port of dada2's internal ``checkConvergence``: for each matrix ``x`` in
+    ``dada_o["err_in"]``, ``sum(abs(dada_o["err_out"] - x))``.  The values
+    fall towards 0 as :func:`dada` (``self_consist=True``) or
+    :func:`learn_errors` converge, and the last is 0 when they did.
+
+    Args:
+        dada_o: A :func:`dada` result run with ``self_consist=True``, or
+            ``learn_errors(..., detailed=True)``.
+
+    Returns:
+        numpy float64 array, one value per round.  For a result without
+        self-consistency, ``err_in`` is a single matrix and, as in R, each
+        of its entries (column-major) is compared with the whole of
+        ``err_out``.
+    """
+    err_out = np.asarray(dada_o["err_out"], dtype=np.float64)
+    err_in = dada_o["err_in"]
+    if isinstance(err_in, np.ndarray) and err_in.ndim == 2:
+        rounds = err_in.flatten(order="F")
+    else:
+        rounds = list(err_in)
+    return np.array([np.abs(err_out - np.asarray(x, dtype=np.float64)).sum()
+                     for x in rounds], dtype=np.float64)
 
 
 def _accumulate_trans(trans_list):

@@ -3,11 +3,11 @@
 CXX ?= g++
 CC ?= gcc
 CXXFLAGS += -O2 -g -fPIC -std=c++11 -DNO_RCPP -DNDEBUG -fopenmp -Wno-format
-CFLAGS += -O2 -g -fPIC -DNDEBUG
+CFLAGS += -O2 -g -fPIC -DNDEBUG -fopenmp
 
 # Source files for standalone build (excludes Rmain.cpp, RcppExports.cpp,
 # taxonomy.cpp, chimera.cpp, evaluate.cpp, filter.cpp)
-CSRCS = src/derep.c src/loess.c src/r_rng.c
+CSRCS = src/derep.c src/loess.c src/r_rng.c src/primer_indels.c
 
 SRCS = src/dada2_capi.cpp \
        src/paired_capi.cpp \

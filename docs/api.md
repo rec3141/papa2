@@ -69,6 +69,12 @@ Global dictionary of algorithmic parameters used by `dada()`. Modify with
     options:
       heading_level: 3
 
+### check_convergence
+
+::: papa2.dada.check_convergence
+    options:
+      heading_level: 3
+
 ---
 
 ## papa2.io — FASTQ I/O
@@ -183,6 +189,18 @@ Chimera detection and removal functions matching R's dada2 interface.
     options:
       heading_level: 3
 
+### is_bimera_denovo_table
+
+::: papa2.chimera.is_bimera_denovo_table
+    options:
+      heading_level: 3
+
+### is_bimera
+
+::: papa2.chimera.is_bimera
+    options:
+      heading_level: 3
+
 ---
 
 ## papa2.taxonomy — Taxonomic Classification
@@ -192,6 +210,41 @@ Bayesian k-mer classifier for taxonomic assignment.
 ### assign_taxonomy
 
 ::: papa2.taxonomy.assign_taxonomy
+    options:
+      heading_level: 3
+
+### Reference database builders
+
+Ports of dada2's internal (`dada2:::`) builders that turn database releases
+into the training FASTAs read by `assign_taxonomy` and `assign_species`.
+
+### make_taxonomy_fasta_silva_nr
+
+::: papa2.taxonomy.make_taxonomy_fasta_silva_nr
+    options:
+      heading_level: 3
+
+### make_taxonomy_fasta_rdp
+
+::: papa2.taxonomy.make_taxonomy_fasta_rdp
+    options:
+      heading_level: 3
+
+### make_taxonomy_fasta_gg2
+
+::: papa2.taxonomy.make_taxonomy_fasta_gg2
+    options:
+      heading_level: 3
+
+### make_species_fasta_silva
+
+::: papa2.taxonomy.make_species_fasta_silva
+    options:
+      heading_level: 3
+
+### make_species_fasta_rdp
+
+::: papa2.taxonomy.make_species_fasta_rdp
     options:
       heading_level: 3
 

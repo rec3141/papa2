@@ -138,7 +138,18 @@ def test_learn_errors():
         record(name, False, "No filtered forward files found")
         return
 
-    py_err = papa2.learn_errors([str(f) for f in filt_fwd], verbose=True)
+    py_detail = papa2.learn_errors([str(f) for f in filt_fwd], verbose=True,
+                                   detailed=True)
+    py_err = py_detail["err_out"]
+    conv_ref = R_DIR / "chimera" / "convergence.txt"
+    if need(conv_ref, "check_convergence"):
+        r_conv = np.array([float(v) for v in conv_ref.read_text().split()])
+        py_conv = papa2.check_convergence(py_detail)
+        same_len = len(r_conv) == len(py_conv)
+        max_d = float(np.max(np.abs(r_conv - py_conv))) if same_len else float("nan")
+        record("check_convergence", same_len and max_d < 1e-10,
+               f"R={r_conv.tolist()}\nPy={py_conv.tolist()}\nmax diff {max_d:.2e} "
+               "(error matrices agree to ~1e-15, not bitwise)")
 
     # Compare shapes
     if r_err.shape != py_err.shape:
@@ -420,6 +431,146 @@ def test_shift():
 
 
 # ════════════════════════════════════════════════════════════════════════════
+# 16. Reference database builders
+# ════════════════════════════════════════════════════════════════════════════
+def test_ref_builders():
+    """Reference database builders"""
+    from papa2 import taxonomy as tx
+    ref_dir = DATA_DIR / "refdb"
+    out_dir = R_DIR / "refdb"
+    silva_fa = str(ref_dir / "silva138.fasta.gz")
+    silva_tax = str(ref_dir / "silva138_tax.txt.gz")
+    rdp = (str(ref_dir / "rdp_train.fa"), str(ref_dir / "rdp_db.txt"))
+    gg2 = (str(ref_dir / "gg2_seqs.fna"), str(ref_dir / "gg2_taxonomy.tsv"))
+
+    builds = []
+    for sp in (False, True):
+        tag = str(sp).upper()
+        builds.append((f"silva_nr_species{tag}.fa", tx.make_taxonomy_fasta_silva_nr,
+                       (silva_fa, silva_tax), dict(include_species=sp)))
+        builds.append((f"rdp_species{tag}.fa", tx.make_taxonomy_fasta_rdp,
+                       rdp, dict(include_species=sp)))
+        for ob in (False, True):
+            builds.append((f"gg2_species{tag}_binomials{str(ob).upper()}.fa",
+                           tx.make_taxonomy_fasta_gg2, gg2,
+                           dict(include_species=sp, output_binomials=ob)))
+    builds.append(("silva_species.fa", tx.make_species_fasta_silva,
+                   (silva_fa,), {}))
+    builds.append(("rdp_species_assignment.fa", tx.make_species_fasta_rdp,
+                   (str(ref_dir / "rdp_species.fa"),), {}))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        for fname, fn, args, kw in builds:
+            name = f"ref_builder:{fname}"
+            ref = out_dir / fname
+            if not need(ref, name):
+                continue
+            out = os.path.join(tmp, fname)
+            fn(*args, out, compress=False, verbose=False, **kw)
+            same = Path(out).read_bytes() == ref.read_bytes()
+            record(name, same, "" if same else "output bytes differ from R")
+
+    name = "ref_builder:sample_int"
+    ref = out_dir / "sample_int.txt"
+    if need(ref, name):
+        r_vals = [int(v) for v in ref.read_text().split()]
+        py_vals = [i + 1 for i in tx._r_sample_int(58000, 500, seed=500)]
+        record(name, r_vals == py_vals, "set.seed(500); sample.int(58000, 500)")
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 17. isBimera, isBimeraDenovo, isBimeraDenovoTable
+# ════════════════════════════════════════════════════════════════════════════
+def _r_logicals(path):
+    return [v == "TRUE" for v in Path(path).read_text().split()]
+
+
+def test_bimera_functions():
+    """isBimera / isBimeraDenovo / isBimeraDenovoTable"""
+    out = R_DIR / "chimera"
+    st = pd.read_csv(DATA_DIR / "chimera" / "seqtab.csv", index_col=0)
+    sqs = list(st.columns)
+    table = {"table": st.values.astype(np.int32), "seqs": sqs}
+    dup = st.sum(axis=0)
+    dup = pd.concat([dup, dup.iloc[[2]]])
+
+    filt_fwd = sorted(FILT_DIR.glob("*F_filt.fastq.gz"))
+    dereps = [papa2.derep_fastq(str(f)) for f in filt_fwd]
+    err = papa2.learn_errors([str(f) for f in filt_fwd], verbose=False)
+    drpF = dereps[0]
+    dada1 = papa2.dada(dereps, err=err, verbose=False)[0]
+
+    checks = [
+        ("isbim_pooled.txt", lambda: papa2.is_bimera_denovo(table)),
+        ("isbim_pooled_oneoff.txt", lambda: papa2.is_bimera_denovo(
+            st, min_fold_parent_over_abundance=1.5, min_parent_abundance=2,
+            allow_one_off=True, min_one_off_parent_distance=3)),
+        ("isbim_dup.txt", lambda: papa2.is_bimera_denovo(
+            dup, min_fold_parent_over_abundance=1.5, min_parent_abundance=2)),
+        ("isbim_dada.txt", lambda: papa2.is_bimera_denovo(dada1)),
+        ("isbim_derep.txt", lambda: papa2.is_bimera_denovo(drpF)),
+        ("table_default.txt", lambda: papa2.is_bimera_denovo_table(table)),
+        ("table_params.txt", lambda: papa2.is_bimera_denovo_table(
+            st, min_sample_fraction=0.5, ignore_n_negatives=0,
+            allow_one_off=True, max_shift=8)),
+        ("isbimera.txt", lambda: [papa2.is_bimera(q, sqs[:12]) for q in sqs[12:]]),
+        ("isbimera_oneoff.txt", lambda: [
+            papa2.is_bimera(q, sqs[:12], allow_one_off=True,
+                            min_one_off_parent_distance=3) for q in sqs[12:]]),
+    ]
+    for fname, fn in checks:
+        name = f"bimera:{fname[:-4]}"
+        ref = out / fname
+        if not need(ref, name):
+            continue
+        r_vals = _r_logicals(ref)
+        py_vals = [bool(v) for v in fn()]
+        record(name, r_vals == py_vals,
+               f"{len(r_vals)} sequences, {sum(r_vals)} flagged by R, "
+               f"{sum(py_vals)} by papa2")
+
+    name = "bimera:remove_consensus"
+    ref = out / "remove_consensus.txt"
+    if need(ref, name):
+        kept = papa2.remove_bimera_denovo(table, method="consensus")["seqs"]
+        record(name, kept == ref.read_text().split(),
+               f"{len(kept)} sequences kept (R drops the all-zero column)")
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# 18. removePrimers
+# ════════════════════════════════════════════════════════════════════════════
+def test_remove_primers():
+    """removePrimers, with and without indels"""
+    import gzip
+    out = R_DIR / "primers"
+    src = DATA_DIR / "primers"
+    fn = [str(src / "primers_mixed.fastq.gz"), str(src / "primers_all_rc.fastq.gz")]
+    rev = papa2.rc("GGACTACNVGGGTWTCTAAT")
+    cfgs = [("indels_mm2", True, 2, rev), ("indels_mm3", True, 3, rev),
+            ("indels_mm1_norev", True, 1, None), ("noindels_mm2", False, 2, rev)]
+    with tempfile.TemporaryDirectory() as tmp:
+        for cfg, indels, mm, prim_rev in cfgs:
+            name = f"remove_primers:{cfg}"
+            counts = out / f"{cfg}_counts.txt"
+            if not need(counts, name):
+                continue
+            fout = [os.path.join(tmp, f"{cfg}_{t}.fastq.gz") for t in ("mixed", "allrc")]
+            res = papa2.remove_primers(fn, fout, "GTGYCAGCMGCCGCGGTAA", prim_rev,
+                                       max_mismatch=mm, allow_indels=indels)
+            r_counts = [int(v) for v in counts.read_text().split()]
+            same = res[:, 1].tolist() == r_counts
+            for t, f in zip(("mixed", "allrc"), fout):
+                r_file = out / f"{cfg}_{t}.fastq.gz"
+                if r_file.exists() != os.path.exists(f):
+                    same = False
+                elif r_file.exists():
+                    with gzip.open(r_file, "rb") as a, gzip.open(f, "rb") as b:
+                        same &= a.read() == b.read()
+            record(name, same, f"reads out: R={r_counts} Py={res[:, 1].tolist()}")
+
+
+# ════════════════════════════════════════════════════════════════════════════
 # Run all
 # ════════════════════════════════════════════════════════════════════════════
 def main():
@@ -432,7 +583,8 @@ def main():
         test_merge, test_seqtab, test_chimera,
         test_nwalign, test_rc, test_nwhamming,
         test_phix, test_complexity, test_collapse,
-        test_loess, test_shift,
+        test_loess, test_shift, test_ref_builders,
+        test_bimera_functions, test_remove_primers,
     ]
 
     for t in tests:

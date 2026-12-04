@@ -196,6 +196,65 @@ def set_num_threads(n):
 
 
 # =========================================================================
+# R-compatible RNG stream
+# =========================================================================
+
+_lib.r_rng_runif_fill.restype = None
+_lib.r_rng_runif_fill.argtypes = [
+    ct.c_uint32, ct.POINTER(ct.c_double), ct.c_longlong]
+
+
+def r_runif(seed, n):
+    """First *n* values of R's ``unif_rand()`` stream after ``set.seed(seed)``
+    (Mersenne-Twister, R's default kind), as a float64 array."""
+    out = np.zeros(int(n), dtype=np.float64)
+    _lib.r_rng_runif_fill(
+        ct.c_uint32(int(seed) & 0xFFFFFFFF),
+        out.ctypes.data_as(ct.POINTER(ct.c_double)),
+        ct.c_longlong(int(n)))
+    return out
+
+
+# =========================================================================
+# Primer matching with indels (Biostrings matchPattern, with.indels=TRUE)
+# =========================================================================
+
+_lib.dada2_match_pattern_indels.restype = ct.c_int
+_lib.dada2_match_pattern_indels.argtypes = [
+    ct.POINTER(ct.c_char_p), ct.POINTER(ct.c_int), ct.c_int,  # subjects, lens, n
+    ct.c_char_p, ct.c_int, ct.c_int,                           # pattern, max_nmis, fixed
+    ct.POINTER(ct.c_int), ct.POINTER(ct.c_int), ct.POINTER(ct.c_int),
+    ct.POINTER(ct.c_int), ct.POINTER(ct.c_int),
+]
+
+
+def match_pattern_indels(subjects, pattern, max_mismatch, fixed):
+    """Biostrings ``matchPattern(pattern, s, max.mismatch, with.indels=TRUE,
+    fixed=fixed)`` for each subject (bytes), for ``max_mismatch > 0``.
+
+    Returns a dict of int arrays: ``nhits`` and the 1-based ``first_start``,
+    ``first_end``, ``last_start``, ``last_end`` of the first and last match
+    (0 where there is none).
+    """
+    n = len(subjects)
+    arr = (ct.c_char_p * n)(*subjects)
+    lens = np.fromiter((len(s) for s in subjects), dtype=np.int32, count=n)
+    out = {k: np.zeros(n, dtype=np.int32) for k in
+           ("nhits", "first_start", "first_end", "last_start", "last_end")}
+    ip = ct.POINTER(ct.c_int)
+    status = _lib.dada2_match_pattern_indels(
+        arr, lens.ctypes.data_as(ip), n,
+        pattern if isinstance(pattern, bytes) else pattern.encode("ascii"),
+        int(max_mismatch), int(bool(fixed)),
+        *(out[k].ctypes.data_as(ip) for k in
+          ("nhits", "first_start", "first_end", "last_start", "last_end")))
+    if status != 0:
+        raise ValueError("max_mismatch must be at most 100 and the primer "
+                         "1 to 20000 letters long")
+    return out
+
+
+# =========================================================================
 # Reference kmer matching (filtering helpers)
 # =========================================================================
 
