@@ -195,6 +195,41 @@ Bayesian k-mer classifier for taxonomic assignment.
     options:
       heading_level: 3
 
+### Reference database builders
+
+Ports of dada2's internal (`dada2:::`) builders that turn database releases
+into the training FASTAs read by `assign_taxonomy` and `assign_species`.
+
+### make_taxonomy_fasta_silva_nr
+
+::: papa2.taxonomy.make_taxonomy_fasta_silva_nr
+    options:
+      heading_level: 3
+
+### make_taxonomy_fasta_rdp
+
+::: papa2.taxonomy.make_taxonomy_fasta_rdp
+    options:
+      heading_level: 3
+
+### make_taxonomy_fasta_gg2
+
+::: papa2.taxonomy.make_taxonomy_fasta_gg2
+    options:
+      heading_level: 3
+
+### make_species_fasta_silva
+
+::: papa2.taxonomy.make_species_fasta_silva
+    options:
+      heading_level: 3
+
+### make_species_fasta_rdp
+
+::: papa2.taxonomy.make_species_fasta_rdp
+    options:
+      heading_level: 3
+
 ---
 
 ## papa2.utils — Utilities

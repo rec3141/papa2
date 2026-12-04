@@ -314,6 +314,32 @@ wget https://zenodo.org/records/4587955/files/silva_nr99_v138.1_train_set.fa.gz
 wget https://zenodo.org/records/4587955/files/silva_species_assignment_v138.1.fa.gz
 ```
 
+### Build a training set from a database release
+
+The same files can be built from a database's own release, which is how
+newer releases get a dada2 training set before one is published.  For
+SILVA, use the SSU Ref NR99 FASTA and the matching `tax_slv_ssu_*.txt.gz`
+taxonomy:
+
+```python
+papa2.make_taxonomy_fasta_silva_nr(
+    "SILVA_138.2_SSURef_NR99_tax_silva.fasta.gz",
+    "tax_slv_ssu_138.2.txt.gz",
+    "silva_nr99_v138.2_train_set.fa.gz",
+)
+papa2.make_species_fasta_silva(
+    "SILVA_138.2_SSURef_NR99_tax_silva.fasta.gz",
+    "silva_species_assignment_v138.2.fa.gz",
+)
+```
+
+The output is byte-identical to R's `dada2:::makeTaxonomyFasta_SilvaNR`.
+SILVA 144 inserts a kingdom rank into the lineages, which R's positional
+rule reads as the phylum; pass `rank_by="level"` to assign ranks from the
+taxonomy file's level column instead.  `make_taxonomy_fasta_rdp`,
+`make_taxonomy_fasta_gg2` and `make_species_fasta_rdp` do the same for RDP
+and Greengenes2 releases.
+
 ### Run the classifier
 
 ```python

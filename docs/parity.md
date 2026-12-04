@@ -29,6 +29,7 @@ dataset — before release.
 | `remove_bimera_denovo` | Identical for consensus, pooled, and per-sample methods, with R's per-method defaults (1.5/2 consensus; 2/8 otherwise) |
 | `remove_primers` | Byte-identical output: anywhere-in-read matching, IUPAC degenerate codes, reverse-complement re-orientation |
 | `assign_taxonomy` | Identical assignments; with `seed=N`, bootstrap values reproduce an R session that calls `set.seed(N)` first (exact port of R's RNG) |
+| `make_taxonomy_fasta_silva_nr` / `_rdp` / `_gg2`, `make_species_fasta_silva` / `_rdp` | Training FASTAs byte-identical to R's after decompression, including the 500 eukaryotes R draws with `set.seed(500)`. The SILVA builders were checked on the full SILVA 138.2 and 144 NR99 releases, and the RDP and GG2 builders on test fixtures |
 
 ## Deliberate exceptions
 
@@ -49,6 +50,9 @@ dataset — before release.
 4. **`remove_primers(allow_indels=True)`** (R's `with.indels`) is not yet
    implemented and raises `NotImplementedError` rather than silently
    differing.
+5. **`make_taxonomy_fasta_rdp` with lineages all of one length**: R's
+   `makeTaxonomyFasta_RDP` fails there (its `sapply` returns a matrix);
+   papa2 writes the output R writes for mixed lengths.
 
 ## Verifying parity yourself
 
@@ -56,9 +60,62 @@ With R and dada2 installed:
 
 ```bash
 Rscript tests/r_reference.R          # writes tests/r_outputs/
-python tests/compare_with_r.py      # 20 function-level comparisons
+python tests/compare_with_r.py      # 31 function-level comparisons
 pytest tests/                        # includes R-free frozen regressions
 ```
+
+---
+
+## Function map
+
+Every function R dada2 1.42 exports, plus the internal builders that
+the dada2 training-set pages call with `dada2:::`.
+
+| R dada2 | papa2 | Notes |
+|---------|-------|-------|
+| `addSpecies` | `add_species` | |
+| `assignSpecies` | `assign_species` | |
+| `assignTaxonomy` | `assign_taxonomy` | |
+| `collapseNoMismatch` | `collapse_no_mismatch` | |
+| `dada` | `dada` | |
+| `derepFastq` | `derep_fastq` | |
+| `fastqFilter` | `fastq_filter` | |
+| `fastqPairedFilter` | `fastq_paired_filter` | |
+| `filterAndTrim` | `filter_and_trim` | |
+| `getDadaOpt` / `setDadaOpt` | `get_dada_opt` / `set_dada_opt` | |
+| `getErrors` | `get_errors` | |
+| `getSequences` | `get_sequences` | |
+| `getUniques` | `get_uniques` | |
+| `inflateErr` | `inflate_err` | |
+| `isBimera` | `papa2._cdada.is_bimera` | Not exported at the top level |
+| `isBimeraDenovo` | `papa2.chimera.is_bimera_denovo` | Not exported at the top level; takes a table row and its sequences rather than a uniques vector |
+| `isBimeraDenovoTable` | — | No function of its own; `remove_bimera_denovo(seqtab)["is_chimera"]` gives its flags |
+| `isPhiX` | `is_phix` | |
+| `isShiftDenovo` | `is_shift_denovo` | |
+| `learnErrors` | `learn_errors` | |
+| `loessErrfun` | `loess_errfun` | |
+| `makeBinnedQualErrfun` | `make_binned_qual_errfun` | |
+| `makeSequenceTable` | `make_sequence_table` | |
+| `mergePairs` | `merge_pairs` | |
+| `mergeSequenceTables` | `merge_sequence_tables` | |
+| `noqualErrfun` | `noqual_errfun` | |
+| `nwalign` | `nwalign` | |
+| `nwhamming` | `nwhamming` | |
+| `PacBioErrfun` | `pacbio_errfun` | |
+| `plotComplexity` | `plot_complexity` | Plotly figure, not ggplot2 |
+| `plotErrors` | `plot_errors` | Plotly figure, not ggplot2 |
+| `plotQualityProfile` | `plot_quality_profile` | Matplotlib figure, not ggplot2 |
+| `rc` | `rc` | |
+| `removeBimeraDenovo` | `remove_bimera_denovo` | |
+| `removePrimers` | `remove_primers` | `with.indels` not implemented |
+| `seqComplexity` | `seq_complexity` | |
+| `uniquesToFasta` | `uniquesto_fasta` | |
+| `dada2:::makeTaxonomyFasta_SilvaNR` | `make_taxonomy_fasta_silva_nr` | `rank_by="level"` adds SILVA 144 support |
+| `dada2:::makeTaxonomyFasta_RDP` | `make_taxonomy_fasta_rdp` | |
+| `dada2:::makeTaxonomyFasta_GG2` | `make_taxonomy_fasta_gg2` | |
+| `dada2:::makeSpeciesFasta_Silva` | `make_species_fasta_silva` | |
+| `dada2:::makeSpeciesFasta_RDP` | `make_species_fasta_rdp` | |
+| `dada2:::checkConvergence` | — | Not ported |
 
 ---
 

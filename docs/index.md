@@ -13,7 +13,7 @@ papa2 brings this proven algorithm to Python with no R dependency.
 ## Features
 
 - **Byte-identical results** to R's `dada2` package — filtered FASTQ output, ASVs, abundance tables, and seeded taxonomy bootstraps all reproduce R exactly (see [Parity & Performance](parity.md))
-- **Complete DADA2 port** — all 37 R functions have Python equivalents, including `pool=TRUE` / `pool="pseudo"` pooling, `priors`, `matchIDs` re-pairing, `qualityType` auto-detection, and `removePrimers`
+- **Near-complete DADA2 port** — Python equivalents for R dada2's exported functions and reference-database builders (see the [function map](parity.md#function-map)), including `pool=TRUE` / `pool="pseudo"` pooling, `priors`, `matchIDs` re-pairing, `qualityType` auto-detection, and `removePrimers`
 - **Fast** — roughly 2× R end-to-end multithreaded, ~7× on filtering, and ~5–40× on taxonomy assignment (see the [benchmarks](parity.md#performance))
 - **Full workflow** in Python: filtering, dereplication, error learning, denoising, paired-end merging, chimera removal, sequence tables, taxonomy, and visualization
 - **LOESS error modeling** that faithfully mirrors R's `loessErrfun`
@@ -47,7 +47,8 @@ papa2/
 │   ├── filter.py    Quality filtering: filter_and_trim()
 │   ├── io.py        FASTQ I/O: derep_fastq()
 │   ├── error.py     Error models: loess_errfun(), pacbio_errfun()
-│   ├── taxonomy.py  Taxonomic classification: assign_taxonomy()
+│   ├── taxonomy.py  Taxonomic classification: assign_taxonomy(),
+│   │                training-set builders: make_taxonomy_fasta_*()
 │   ├── paired.py    Paired-end merging: merge_pairs()
 │   ├── chimera.py   Chimera removal: remove_bimera_denovo()
 │   ├── utils.py     Utilities: sequence tables, plotting, QC
